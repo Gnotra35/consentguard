@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">
+  <rect width="920" height="460" fill="#F8FAFC" rx="16"/>
+  <text x="460" y="38" text-anchor="middle" font-size="20" font-weight="700" fill="#0F172A">ConsentGuard — Manifest V3 Hybrid AI Architecture</text>
+
+  <!-- Web Page / Content Script -->
+  <rect x="40" y="90" width="210" height="140" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="145" y="122" text-anchor="middle" font-size="15" font-weight="600" fill="#0F172A">Web Page + Content Script</text>
+  <text x="145" y="148" text-anchor="middle" font-size="12" fill="#64748B">• extractPolicyText.ts</text>
+  <text x="145" y="168" text-anchor="middle" font-size="12" fill="#64748B">• fieldWatcher.ts (400ms)</text>
+  <text x="145" y="188" text-anchor="middle" font-size="12" fill="#64748B">• Shadow DOM inline badge</text>
+  <text x="145" y="208" text-anchor="middle" font-size="12" fill="#64748B">• APPLY_REDACTION</text>
+
+  <!-- Service Worker -->
+  <rect x="345" y="90" width="220" height="110" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="455" y="122" text-anchor="middle" font-size="15" font-weight="600" fill="#0F172A">Service Worker (MV3)</text>
+  <text x="455" y="148" text-anchor="middle" font-size="12" fill="#64748B">• Message relay only</text>
+  <text x="455" y="168" text-anchor="middle" font-size="12" fill="#64748B">• Icon badge + Side Panel launch</text>
+  <text x="455" y="188" text-anchor="middle" font-size="11" fill="#16A34A">No AI calls / No sensitive storage</text>
+
+  <!-- Side Panel -->
+  <rect x="330" y="245" width="250" height="165" rx="12" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+  <text x="455" y="275" text-anchor="middle" font-size="15" font-weight="700" fill="#0F172A">Side Panel (React Window)</text>
+  <text x="455" y="300" text-anchor="middle" font-size="12" fill="#4F46E5">Summary · Shield · Request · History</text>
+  <text x="455" y="324" text-anchor="middle" font-size="12" fill="#0F172A">• src/lib/ai.ts (Hybrid Router)</text>
+  <text x="455" y="344" text-anchor="middle" font-size="12" fill="#0F172A">• src/lib/pii.ts + Verhoeff/Luhn</text>
+  <text x="455" y="364" text-anchor="middle" font-size="12" fill="#0F172A">• Deterministic Risk + Local Sub</text>
+  <text x="455" y="388" text-anchor="middle" font-size="11" fill="#64748B">24h Cache &amp; Settings in chrome.storage.local</text>
+
+  <!-- On-Device Gemini Nano -->
+  <rect x="660" y="85" width="220" height="115" rx="12" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+  <text x="770" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#166534">On-Device: Gemini Nano</text>
+  <text x="770" y="140" text-anchor="middle" font-size="12" fill="#166534">Chrome Built-in Prompt API</text>
+  <text x="770" y="160" text-anchor="middle" font-size="12" fill="#166534">• Short policies + Request drafts</text>
+  <text x="770" y="180" text-anchor="middle" font-size="12" fill="#166534">• PII Shield (LOCAL ONLY)</text>
+
+  <!-- Cloud Firebase -->
+  <rect x="660" y="255" width="220" height="155" rx="12" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+  <text x="770" y="286" text-anchor="middle" font-size="15" font-weight="700" fill="#075985">Firebase (Cloud Fallback)</text>
+  <text x="770" y="312" text-anchor="middle" font-size="12" fill="#075985">• AI Logic (Gemini Flash Lite)</text>
+  <text x="770" y="332" text-anchor="middle" font-size="12" fill="#075985">• App Check (Debug Token)</text>
+  <text x="770" y="352" text-anchor="middle" font-size="12" fill="#075985">• Auth (Google / Anonymous)</text>
+  <text x="770" y="372" text-anchor="middle" font-size="12" fill="#075985">• Firestore (Derived results only)</text>
+  <text x="770" y="392" text-anchor="middle" font-size="12" fill="#075985">• Remote Config (Thresholds)</text>
+
+  <!-- Arrows -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <line x1="250" y1="145" x2="340" y2="145" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="455" y1="200" x2="455" y2="240" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 250 195 C 280 280, 300 320, 325 320" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 580 290 C 615 240, 625 145, 655 145" fill="none" stroke="#16A34A" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="580" y1="335" x2="655" y2="335" stroke="#0284C7" stroke-width="2.5" marker-end="url(#arrow)"/>
+</svg>
+

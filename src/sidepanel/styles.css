@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens */
+:root {
+  --bg: #F8FAFC;
+  --surface: #FFFFFF;
+  --border: #E2E8F0;
+  --text: #0F172A;
+  --muted: #64748B;
+  --accent: #4F46E5;
+  --accent-soft: #EEF2FF;
+  --ondevice: #16A34A;
+  --cloud: #0284C7;
+  --risk-low: #16A34A;
+  --risk-med: #D97706;
+  --risk-high: #DC2626;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B1220;
+    --surface: #111827;
+    --border: #1F2937;
+    --text: #E5E7EB;
+    --muted: #9CA3AF;
+    --accent: #818CF8;
+    --accent-soft: #1E1B4B;
+    --ondevice: #4ADE80;
+    --cloud: #38BDF8;
+    --risk-low: #4ADE80;
+    --risk-med: #FBBF24;
+    --risk-high: #F87171;
+  }
+}
+
+/* Base styles */
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Focus ring */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+/* Transitions */
+@media (prefers-reduced-motion: no-preference) {
+  .animate-spin {
+    animation: spin 1s linear infinite;
+  }
+  .animate-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse,
+  .transition-all,
+  .transition,
+  .duration-200 {
+    animation: none !important;
+    transition: none !important;
+  }
+}

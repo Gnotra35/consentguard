@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Demo: Signup Form | FakeShop</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 48px auto; padding: 0 20px; }
+    h1 { color: #111827; margin-bottom: 4px; }
+    p { color: #4B5563; margin-bottom: 20px; }
+    label { display: block; margin-bottom: 4px; font-weight: 500; color: #1F2937; font-size: 14px; }
+    input, textarea { width: 100%; padding: 10px 12px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 14px; box-sizing: border-box; margin-bottom: 16px; }
+    input:focus, textarea:focus { outline: none; border-color: #4F46E5; }
+    button { width: 100%; padding: 12px; background: #4F46E5; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #4338CA; }
+    .secondary { background: #EEF2FF; color: #4F46E5; margin-bottom: 20px; }
+    .secondary:hover { background: #E0E7FF; }
+    .hint { font-size: 12px; color: #6B7280; margin-top: -12px; margin-bottom: 16px; }
+    .section { margin-bottom: 20px; border-bottom: 1px solid #E5E7EB; padding-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Create Account</h1>
+  <p>Sign up to access FakeShop. Demo page for ConsentGuard PII Shield testing (fake data only).</p>
+
+  <button type="button" class="secondary" id="fill-demo">Fill sample fake data (for demo)</button>
+
+  <form onsubmit="return false;">
+    <div class="section">
+      <h3 style="margin-bottom:14px; color:#374151;">Personal Information</h3>
+
+      <label for="fullname">Full Name</label>
+      <input type="text" id="fullname" name="fullname" placeholder="Priya Sharma" autocomplete="off" />
+
+      <label for="email">Email Address</label>
+      <input type="email" id="email" name="email" placeholder="priya.sharma@example.com" autocomplete="off" />
+
+      <label for="phone">Phone Number</label>
+      <input type="tel" id="phone" name="phone" placeholder="+91 98765 43210" autocomplete="off" />
+
+      <label for="dob">Date of Birth</label>
+      <input type="text" id="dob" name="dob" placeholder="DOB: 15/08/1992" autocomplete="off" />
+    </div>
+
+    <div class="section">
+      <h3 style="margin-bottom:14px; color:#374151;">Identity Verification</h3>
+
+      <label for="aadhaar">Aadhaar Number</label>
+      <input type="text" id="aadhaar" name="aadhaar" placeholder="2345 6789 0124" autocomplete="off" />
+      <p class="hint">Enter a 12-digit Verhoeff-valid test Aadhaar (e.g., 2345 6789 0124)</p>
+
+      <label for="pan">PAN Card Number</label>
+      <input type="text" id="pan" name="pan" placeholder="ABCDE1234F" autocomplete="off" />
+      <p class="hint">Format: 5 letters, 4 digits, 1 letter</p>
+    </div>
+
+    <div class="section">
+      <h3 style="margin-bottom:14px; color:#374151;">Bank Details (Optional)</h3>
+
+      <label for="card">Credit/Debit Card Number</label>
+      <input type="text" id="card" name="card" placeholder="4111 1111 1111 1111" autocomplete="off" />
+
+      <label for="ifsc">Bank IFSC Code</label>
+      <input type="text" id="ifsc" name="ifsc" placeholder="SBIN0001234" autocomplete="off" />
+    </div>
+
+    <div class="section">
+      <h3 style="margin-bottom:14px; color:#374151;">Additional Info</h3>
+      <label for="address">Notes / Home Address</label>
+      <textarea id="address" name="address" rows="3" placeholder="123 MG Road, Bengaluru 560001 — Phone +91 98765 43210 — PAN ABCDE1234F" autocomplete="off"></textarea>
+    </div>
+
+    <button type="submit">Create Account (Demo — does not submit)</button>
+  </form>
+
+  <p style="margin-top:16px; font-size:12px; color:#9CA3AF; text-align:center;">
+    Demo page for ConsentGuard. All data entered here is synthetic and never transmitted.
+  </p>
+
+  <script>
+    document.getElementById('fill-demo').addEventListener('click', function () {
+      var values = {
+        fullname: 'Priya Sharma',
+        email: 'priya.sharma@example.com',
+        phone: '+91 98765 43210',
+        dob: 'DOB: 15/08/1992',
+        aadhaar: '2345 6789 0124',
+        pan: 'ABCDE1234F',
+        card: '4111 1111 1111 1111',
+        ifsc: 'SBIN0001234',
+        address: 'Call +91 98765 43210, Aadhaar 2345 6789 0124, PAN ABCDE1234F, email priya.sharma@example.com'
+      };
+      Object.keys(values).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+          el.value = values[id];
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+    });
+  </script>
+</body>
+</html>
