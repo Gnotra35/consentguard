@@ -16,8 +16,8 @@ export function chunkText(
   text: string,
   maxTokens = DEFAULT_MAX_TOKENS
 ): { chunks: string[]; truncated: boolean } {
-  const maxChars = maxTokens * CHARS_PER_TOKEN;
-  const overlapChars = OVERLAP_TOKENS * CHARS_PER_TOKEN;
+  const maxChars = Math.max(1, Math.floor(maxTokens * CHARS_PER_TOKEN));
+  const overlapChars = Math.min(OVERLAP_TOKENS * CHARS_PER_TOKEN, Math.floor(maxChars / 3));
   const maxTotalChars = MAX_TOTAL_TOKENS * CHARS_PER_TOKEN;
 
   let truncated = false;
@@ -46,22 +46,21 @@ export function chunkText(
 
     if (proposed.length <= maxChars) {
       currentChunk = proposed;
-    } else {
-      if (currentChunk) {
-        chunks.push(currentChunk);
-        // Overlap: keep tail of current chunk at start of next
-        const overlap = currentChunk.slice(
-          Math.max(0, currentChunk.length - overlapChars)
-        );
-        currentChunk = overlap ? `${overlap}\n\n${section}` : section;
-      } else {
-        // Section itself is larger than maxChars – split by characters
-        for (let i = 0; i < section.length; i += maxChars - overlapChars) {
-          chunks.push(section.slice(i, i + maxChars));
-        }
-        currentChunk = '';
-      }
+      continue;
     }
+
+    let remaining = section;
+    if (currentChunk) {
+      chunks.push(currentChunk);
+      const overlap = Math.min(overlapChars, maxChars - section.length - 2);
+      if (overlap > 0) remaining = `${currentChunk.slice(-overlap)}\n\n${section}`;
+    }
+
+    while (remaining.length > maxChars) {
+      chunks.push(remaining.slice(0, maxChars));
+      remaining = remaining.slice(maxChars - overlapChars);
+    }
+    currentChunk = remaining;
   }
 
   if (currentChunk) {

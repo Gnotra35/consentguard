@@ -17,7 +17,7 @@ const tabs: Array<{ id: TabId; label: string; Icon: LucideIcon }> = [
 export function TabBar({ active, onChange, shieldBadge = 0 }: TabBarProps) {
   return (
     <nav
-      className="flex border-t border-border bg-surface"
+      className="panel-nav"
       aria-label="Main navigation"
     >
       {tabs.map(({ id, label, Icon }) => {
@@ -25,18 +25,15 @@ export function TabBar({ active, onChange, shieldBadge = 0 }: TabBarProps) {
         return (
           <button
             key={id}
+            type="button"
             onClick={() => onChange(id)}
             aria-current={isActive ? 'page' : undefined}
-            className={`relative flex flex-col items-center gap-1 flex-1 py-2 px-1 text-caption font-medium transition-colors ${
-              isActive
-                ? 'text-accent border-t-2 border-accent -mt-px'
-                : 'text-muted hover:text-text'
-            }`}
+            className="panel-nav__button"
           >
-            <div className="relative">
-              <Icon size={20} />
+            <div className="panel-nav__icon">
+              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
               {id === 'shield' && shieldBadge > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 flex items-center justify-center rounded-chip bg-risk-high text-white text-[10px] font-bold px-1">
+                <span className="panel-nav__count">
                   {shieldBadge > 99 ? '99+' : shieldBadge}
                 </span>
               )}

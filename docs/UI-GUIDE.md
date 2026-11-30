@@ -10,24 +10,26 @@
 
 | Token | Light | Dark | Purpose |
 |---|---|---|---|
-| `--bg` | `#F8FAFC` | `#0B1220` | App background |
-| `--surface` | `#FFFFFF` | `#111827` | Cards & panels |
-| `--border` | `#E2E8F0` | `#1F2937` | Dividers & borders |
-| `--text` | `#0F172A` | `#E5E7EB` | Primary text |
-| `--muted` | `#64748B` | `#9CA3AF` | Secondary text |
-| `--accent` | `#4F46E5` | `#818CF8` | Primary buttons & active tab |
-| `--accent-soft` | `#EEF2FF` | `#1E1B4B` | Selected chips |
-| `--ondevice` | `#16A34A` | `#4ADE80` | On-device badge & success |
-| `--cloud` | `#0284C7` | `#38BDF8` | Cloud badge |
-| `--risk-low` | `#16A34A` | `#4ADE80` | Low risk (0–33) |
-| `--risk-med` | `#D97706` | `#FBBF24` | Medium risk (34–66) |
-| `--risk-high` | `#DC2626` | `#F87171` | High risk (67–100), destructive actions |
+| `--bg` | `#F4F1E9` | `#151F1D` | App background |
+| `--surface` | `#FFFDF8` | `#1D2A27` | Cards & panels |
+| `--border` | `#DED9CC` | `#394A42` | Dividers & borders |
+| `--text` | `#202B28` | `#F3F1E8` | Primary text |
+| `--muted` | `#555F57` | `#BCBFB1` | Secondary text |
+| `--accent` | `#215C51` | `#9AD1C0` | Links & active tab |
+| `--accent-soft` | `#E8EFE8` | `#2A4038` | Selected chips |
+| `--brass` | `#886235` | `#E0BA87` | Analysis card accent |
+| `--ondevice` | `#20634A` | `#88D5AE` | On-device badge & success |
+| `--cloud` | `#265F79` | `#92C8DA` | Cloud badge |
+| `--risk-low` | `#20634A` | `#88D5AE` | Low risk (0–33) |
+| `--risk-med` | `#8A531F` | `#EBC08C` | Medium risk (34–66) |
+| `--risk-high` | `#A13A42` | `#F3A5AA` | High risk (67–100), destructive actions |
 
 ## Components (`src/sidepanel/components/`)
 - `Header` — Logo, wordmark, `StatusChip` (model readiness popover), Settings button.
 - `TabBar` — 4 tabs (`Summary`, `Shield`, `Request`, `History`) with PII badge counter on `Shield`.
 - `HybridBadge` — Shows `On-device` (green dot) or `Cloud` (blue cloud icon), reason, duration, and honest data-flow line.
-- `RiskMeter` — Accessible SVG semicircle gauge (`role="meter"`) 0–100 with Low/Medium/High level.
+- `RiskMeter` — Circular 0–100 gauge (`role="meter"`) with a visible number and risk level.
+- `SecurityArt` — Small CSS 3D shield with a tilt on entry and a scan sweep within the icon during analysis. Decorative artwork is hidden from assistive technology.
 - `FactAccordion` — Collapsible fact sections; `Red flags` expands by default on High risk.
 - `PiiList` — Detected PII findings with masked preview, AI tag if contextual, per-item `Redact`, and `Redact all`.
 - `Dialog` — Focus-managed modal with Escape dismissal for cloud consent and delete confirmations.
@@ -35,7 +37,7 @@
 
 ## Accessibility & Responsiveness
 - Responsive from 320 px to 480 px side panel width without horizontal scroll.
-- `prefers-reduced-motion: reduce` disables gauge transitions, spinner animations, and skeleton pulse.
+- `prefers-reduced-motion: reduce` keeps the shield static and stops the scan sweep, spinner, and skeleton motion.
 - Keyboard accessible controls with visible 2 px `--accent` focus rings.
 - Copy deck centralized in `src/sidepanel/copy.ts`.
 

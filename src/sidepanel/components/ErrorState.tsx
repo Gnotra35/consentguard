@@ -6,14 +6,18 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
-  const message = typeof error === 'string' ? error : error.message;
+  const message = (typeof error === 'string' ? error : error.message).trim();
 
   return (
-    <div className="flex flex-col items-center gap-3 py-10 px-4 text-center">
-      <AlertCircle size={32} className="text-risk-high" />
-      <div>
+    <div className="panel-empty">
+      <div className="panel-empty__icon panel-empty__icon--error" aria-hidden="true">
+        <AlertCircle size={24} />
+      </div>
+      <div role="alert" className="w-full min-w-0">
         <p className="text-body font-semibold text-text">Something went wrong</p>
-        <p className="text-caption text-muted mt-1">{message}</p>
+        <p className="text-caption text-muted mt-1 [overflow-wrap:anywhere]">
+          {message || 'The operation failed without an error message. Try again.'}
+        </p>
       </div>
       {onRetry && (
         <button

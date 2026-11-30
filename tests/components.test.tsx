@@ -11,7 +11,7 @@ describe('HybridBadge', () => {
   it('renders On-device badge and local privacy notice', () => {
     render(<HybridBadge meta={{ path: 'on-device', reason: 'model-available', ms: 120 }} />);
     expect(screen.getByText('On-device')).toBeInTheDocument();
-    expect(screen.getByText(/Nothing left your browser/i)).toBeInTheDocument();
+    expect(screen.getByText('The analysis ran in your browser.')).toBeInTheDocument();
     expect(screen.getByText('120ms')).toBeInTheDocument();
   });
 
@@ -19,7 +19,7 @@ describe('HybridBadge', () => {
     render(<HybridBadge meta={{ path: 'cloud', reason: 'input-too-long', ms: 840 }} />);
     expect(screen.getByText('Cloud')).toBeInTheDocument();
     expect(screen.getByText(/input too long for on-device/i)).toBeInTheDocument();
-    expect(screen.getByText(/sent to Google Gemini/i)).toBeInTheDocument();
+    expect(screen.getByText('Google Gemini processed text for this task through Firebase.')).toBeInTheDocument();
   });
 });
 
@@ -97,10 +97,13 @@ describe('State & Accordion components', () => {
 
   it('renders ErrorState and triggers retry', () => {
     const onRetry = vi.fn();
-    render(<ErrorState error="Network timeout" onRetry={onRetry} />);
+    const { rerender } = render(<ErrorState error="Network timeout" onRetry={onRetry} />);
     expect(screen.getByText('Network timeout')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
     expect(onRetry).toHaveBeenCalled();
+
+    rerender(<ErrorState error={new Error('')} onRetry={onRetry} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('The operation failed without an error message.');
   });
 
   it('opens FactAccordion when defaultOpen is true', () => {

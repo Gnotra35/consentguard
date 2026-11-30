@@ -58,13 +58,15 @@ Signing in is optional. All core features (Summary, Shield, Request) work withou
 
 | Data | Where stored | What |
 |------|-------------|------|
-| Analysis history | Firestore (signed in) or chrome.storage.local (signed out) | URL, domain, risk score, risk level, summary bullets, red flags, inference path |
-| Request templates | Firestore (signed in) or chrome.storage.local (signed out) | Template with placeholders only – no personal data |
+| Analysis history | chrome.storage.local, with Firestore sync for results saved while signed in | URL, domain, summary and policy facts, risk score, inference path |
+| Request templates | chrome.storage.local, with Firestore sync for templates saved while signed in | Template with placeholders only |
 | Analysis cache | chrome.storage.local | Same as history, 24-hour TTL |
 | Settings | chrome.storage.local | Inference mode, cloud consent |
 | AI call rate limit | chrome.storage.local | Cloud call count per hour |
 
 **What is never stored:** Raw page text, form field content, PII values, your personal identifiers.
+
+Exporting history saves a JSON file on your device. Importing that file adds its entries to the current extension's local history.
 
 ---
 
@@ -73,8 +75,10 @@ Signing in is optional. All core features (Summary, Shield, Request) work withou
 | Permission | Why |
 |-----------|-----|
 | `sidePanel` | To show the ConsentGuard UI in the Chrome side panel |
-| `activeTab` | To read the URL and title of the current tab (for prefilling context) |
+| `activeTab` | To extract policy text on demand from a page where you invoke ConsentGuard |
+| `tabs` | To read the active tab's URL and title as you switch tabs or navigate, and recognize browser settings pages |
 | `scripting` | To inject the content script that extracts policy text and watches form fields |
+| `http://localhost/*` | To let Analyze read the local HTTP demo after reloading the extension, including when the demo tab is already open |
 | `storage` | To save settings, cache, and local history in chrome.storage.local |
 | `identity` | To sign in with Google via chrome.identity (optional) |
 

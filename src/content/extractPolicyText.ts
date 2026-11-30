@@ -4,14 +4,13 @@
  * Returns plain text capped at 200,000 characters.
  */
 
-const MAX_CHARS = 200_000;
-
 export function extractPolicyText(): {
   url: string;
   title: string;
   text: string;
   truncated: boolean;
 } {
+  const MAX_CHARS = 200_000;
   const url = window.location.href;
   const title = document.title;
 

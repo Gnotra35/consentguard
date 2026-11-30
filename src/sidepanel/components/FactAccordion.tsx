@@ -15,10 +15,10 @@ export function FactAccordion({ title, items, defaultOpen = false, count, highli
   if (items.length === 0) return null;
 
   return (
-    <div className={`border rounded-card overflow-hidden ${highlight ? 'border-risk-high' : 'border-border'}`}>
+    <div className={`panel-card overflow-hidden ${highlight ? 'border-risk-high' : ''}`}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`w-full flex items-center justify-between px-3 py-2.5 text-body font-medium text-left transition-colors hover:bg-accent-soft ${highlight ? 'text-risk-high' : 'text-text'}`}
+        className={`w-full flex items-center justify-between gap-2 px-4 py-3 text-body font-medium text-left transition-colors hover:bg-accent-soft focus-visible:outline-offset-[-3px] ${highlight ? 'text-risk-high' : 'text-text'}`}
         aria-expanded={open}
       >
         <span>

@@ -8,19 +8,20 @@ This file records every deviation from the brief and every SDK API verified from
 |-----|--------|----------|
 | `getAI(app, { backend: new GoogleAIBackend() })` | Firebase AI Logic Web SDK docs | Used to initialize Gemini Developer API backend in `src/lib/firebase.ts` |
 | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` | Firebase AI Logic hybrid inference Web docs | Used in `src/lib/ai.ts` with `InferenceMode.PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD` |
-| `Schema.object`, `Schema.array`, `Schema.string`, `Schema.boolean` | Firebase AI Logic structured output Web docs | Passed to `inCloudParams.generationConfig.responseSchema` and `onDeviceParams.promptOptions.responseConstraint` |
-| `result.response.inferenceSource` | Firebase AI Logic hybrid inference Web docs | Checked (`'ON_DEVICE'` vs `'IN_CLOUD'`) to derive `meta.path` honestly |
+| `Schema.object`, `Schema.array`, `Schema.string`, `Schema.boolean` | Firebase AI Logic structured output Web docs | Passed to `inCloudParams.generationConfig.responseSchema` (with prompt-guided JSON + `jsonRepair` for on-device) |
+| `result.response.inferenceSource` | Firebase AI Logic hybrid inference Web docs | Checked (`InferenceSource.ON_DEVICE` = `'on_device'` vs `'in_cloud'`) to derive `meta.path` honestly |
+| `onDeviceParams.createOptions` | Firebase AI Logic hybrid inference Web docs | Use the same English text input and output for availability and inference. Prefer on-device attempts local inference before allowing a cloud request. |
 | `LanguageModel.availability()`, `LanguageModel.create({ initialPrompts, monitor })` | Chrome Built-in AI Prompt API docs | Primary check and model download API; falls back to legacy `window.ai.languageModel` |
-| `initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(...), isTokenAutoRefreshEnabled: true })` | Firebase App Check Web debug token docs | Global `self.FIREBASE_APPCHECK_DEBUG_TOKEN` set prior to init when `VITE_APPCHECK_DEBUG_TOKEN` is present |
+| `initializeAppCheck(app, { provider: new CustomProvider(...), isTokenAutoRefreshEnabled: true })` | Firebase App Check Web debug token docs | `CustomProvider` avoids external reCAPTCHA `<script>` tags forbidden by MV3 CSP; global `self.FIREBASE_APPCHECK_DEBUG_TOKEN` set when `VITE_APPCHECK_DEBUG_TOKEN` is present |
 | `firebase/auth/web-extension` + `chrome.identity.getAuthToken` + `signInWithCredential` | Firebase Auth in Chrome Extensions MV3 docs | Uses the extension-specific Auth entry point so MV3 CSP is preserved |
 | `fetchAndActivate(remoteConfig)`, `getValue(remoteConfig, key)` | Firebase Remote Config Web docs | Non-blocking startup fetch with mandatory in-code defaults |
 
 ## Deviations & Implementation Decisions
 
-### D1: Single-pass prompt for short policies
+### D1: Single-pass prompt for short policies and cloud-only analysis
 **Brief:** Map each chunk through `policyExtractPrompt`, merge in code, then call `policyMergePrompt`.
-**Actual:** Used for multi-chunk documents (`tokenCount > ON_DEVICE_MAX_TOKENS && ENABLE_CHUNKING`). Short single-chunk policies use `policySinglePassPrompt` so they complete in one inference call.
-**Reason:** Cuts latency and token cost in half for short policies while keeping the full map-reduce flow for long policies.
+**Actual:** Policies that exceed the on-device token budget use map-reduce when chunking is enabled. Short policies and cloud-only analyses use `policySinglePassPrompt` in one inference call.
+**Reason:** Cloud-only mode can send the full policy to Firebase AI Logic and avoid the latency of serial extraction and merge requests.
 
 ### D2: Optional `oauth2` manifest block injected at build time
 **Brief:** Declare `oauth2` block in `manifest.json` if using `chrome.identity`.
@@ -37,9 +38,9 @@ This file records every deviation from the brief and every SDK API verified from
 **Actual:** Prefers the current global `window.LanguageModel` API (Chrome 138+) and falls back to `window.ai.languageModel` for older origin-trial builds; `pii-contextual` uses local Prompt API directly so it can never reach the cloud.
 **Reason:** Ensures compatibility across Chrome versions while strictly enforcing C8.
 
-### D5: Cloud fallback model `gemini-2.5-flash-lite`
+### D5: Cloud fallback model `gemini-3.5-flash-lite`
 **Brief:** Mentions cloud Gemini via Firebase AI Logic without naming the model string.
-**Actual:** Configured `inCloudParams.model` as `'gemini-2.5-flash-lite'` per current Firebase AI Logic hybrid inference documentation.
+**Actual:** Configured `inCloudParams.model` as `'gemini-3.5-flash-lite'`, the [Firebase AI Logic replacement](https://firebase.google.com/docs/ai-logic/models) for `gemini-2.5-flash-lite`, which returned 404 for the demo project.
 **Reason:** Matches current documented default for web hybrid fallback on the free Gemini Developer API tier.
 
 ### D6: No `uuid` dependency

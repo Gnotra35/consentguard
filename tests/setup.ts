@@ -38,18 +38,19 @@ global.chrome = {
     },
   },
   runtime: {
-    sendMessage: () => Promise.resolve({ ok: true, data: {} }),
+    sendMessage: (message: { type?: string }) =>
+      Promise.resolve(
+        message.type === 'GET_ACTIVE_TAB'
+          ? { ok: false, error: 'No active tab in test fixture' }
+          : { ok: true, data: {} }
+      ),
     onMessage: { addListener: () => {}, removeListener: () => {} },
     lastError: undefined,
   },
   tabs: {
     sendMessage: () => Promise.resolve({ ok: true, data: {} }),
-    query: (
-      _: unknown,
-      cb: (tabs: Array<{ url: string; title: string; id: number }>) => void
-    ) => {
-      cb([{ url: 'https://example.com/privacy', title: 'Privacy Policy', id: 1 }]);
-    },
+    onActivated: { addListener: () => {}, removeListener: () => {} },
+    onUpdated: { addListener: () => {}, removeListener: () => {} },
   },
   scripting: {
     executeScript: () => Promise.resolve([{ result: null }]),

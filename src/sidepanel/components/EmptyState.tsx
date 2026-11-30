@@ -9,15 +9,15 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-3 py-12 px-6 text-center">
-      {icon && <div className="text-muted opacity-50">{icon}</div>}
+    <div className="panel-empty">
+      {icon && <div className="panel-empty__icon" aria-hidden="true">{icon}</div>}
       <div>
         <p className="text-subtitle font-semibold text-text">{title}</p>
         {description && (
           <p className="text-body text-muted mt-1">{description}</p>
         )}
       </div>
-      {action && <div>{action}</div>}
+      {action && <div className="w-full max-w-xs">{action}</div>}
     </div>
   );
 }

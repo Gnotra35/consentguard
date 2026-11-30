@@ -212,8 +212,12 @@ export function ShieldScreen() {
   };
 
   return (
-    <div className="p-4 flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2 p-2.5 bg-green-50 dark:bg-green-950 rounded-input border border-green-200 dark:border-green-800">
+    <div className="panel-screen shield-screen">
+      <div className="panel-heading">
+        <div className="panel-heading__icon" aria-hidden="true"><Shield size={19} /></div>
+        <h1 className="panel-title">PII Shield</h1>
+      </div>
+      <div className="shield-notice flex items-center justify-between gap-2 p-2.5 bg-green-50 dark:bg-green-950 rounded-input border border-green-200 dark:border-green-800">
         <div className="flex items-center gap-2 min-w-0">
           <Shield size={14} className="text-ondevice flex-shrink-0" />
           <span className="text-caption text-ondevice">{copy.shieldPrivacy}</span>
@@ -273,7 +277,7 @@ export function ShieldScreen() {
         />
       )}
 
-      <div className="border-t border-border pt-4">
+      <div className="panel-card shield-paste p-4">
         <label htmlFor="cg-paste-shield" className="text-body font-semibold text-text mb-2 block">
           Or check any text:
         </label>

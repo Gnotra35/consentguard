@@ -11,10 +11,19 @@
 
 import {
   getGenerativeModel,
+  InferenceMode as SdkInferenceMode,
+  InferenceSource,
+  type ModelParams,
   type ObjectSchema,
   type ArraySchema,
+  type LanguageModelCreateOptions,
 } from 'firebase/ai';
-import { getFirebaseAI, hasFirebaseConfig } from './firebase.js';
+import {
+  FirebaseAppCheckError,
+  getFirebaseAI,
+  hasFirebaseConfig,
+  verifyFirebaseAppCheck,
+} from './firebase.js';
 import { remoteConfig } from './remoteConfig.js';
 import { trackStats } from './stats.js';
 import { debugLog } from './debug.js';
@@ -27,7 +36,12 @@ import type {
 
 export type TaskKind = 'policy-extract' | 'pii-contextual' | 'request-draft';
 
-const CLOUD_MODEL = 'gemini-2.5-flash-lite';
+const CLOUD_MODEL = 'gemini-3.5-flash-lite';
+const MIN_CLOUD_GENERATION_TIMEOUT_MS = 45_000;
+const TEXT_MODEL_OPTIONS = {
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+} satisfies LanguageModelCreateOptions;
 
 // --- Chrome Built-in AI Prompt API declarations (Chrome 138+ LanguageModel + legacy window.ai) ---
 
@@ -49,8 +63,8 @@ interface DownloadMonitor {
 }
 
 interface ChromeLanguageModelAPI {
-  availability: () => Promise<ModelAvailability>;
-  create: (options?: {
+  availability: (options?: typeof TEXT_MODEL_OPTIONS) => Promise<ModelAvailability>;
+  create: (options?: Partial<typeof TEXT_MODEL_OPTIONS> & {
     initialPrompts?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
     systemPrompt?: string;
     monitor?: (m: DownloadMonitor) => void;
@@ -94,7 +108,7 @@ export class CloudConsentRequiredError extends Error {
 export async function checkAvailability(): Promise<ModelAvailability> {
   try {
     if (typeof window !== 'undefined' && window.LanguageModel?.availability) {
-      return await window.LanguageModel.availability();
+      return await window.LanguageModel.availability(TEXT_MODEL_OPTIONS);
     }
     if (typeof window !== 'undefined' && window.ai?.languageModel?.capabilities) {
       const caps = await window.ai.languageModel.capabilities();
@@ -120,7 +134,7 @@ export async function downloadOnDeviceModel(
   };
 
   if (typeof window !== 'undefined' && window.LanguageModel?.create) {
-    const session = await window.LanguageModel.create({ monitor });
+    const session = await window.LanguageModel.create({ ...TEXT_MODEL_OPTIONS, monitor });
     session.destroy();
     return checkAvailability();
   }
@@ -178,6 +192,7 @@ async function runPromptApiLocal(
 ): Promise<string> {
   if (typeof window !== 'undefined' && window.LanguageModel?.create) {
     const session = await window.LanguageModel.create({
+      ...TEXT_MODEL_OPTIONS,
       initialPrompts: [{ role: 'system', content: systemPrompt }],
       signal,
     });
@@ -200,13 +215,16 @@ async function runPromptApiLocal(
   throw new ModelUnavailableError('On-device model is unavailable on this device.');
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
-    ),
-  ]);
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // --- Routing decision (pure function, unit testable) ---
@@ -245,32 +263,41 @@ export function decideRoute(
     return { path: 'cloud', reason: 'model-unavailable' };
   }
 
-  if (tokenCount > maxOnDeviceTokens) {
+  if (mode !== 'prefer-on-device' && tokenCount > maxOnDeviceTokens) {
     return { path: 'cloud', reason: 'input-too-long' };
   }
 
   return { path: 'on-device', reason: 'model-available' };
 }
 
-// --- Firebase AI Logic execution (cloud fallback) ---
+// --- Firebase AI Logic hybrid inference (on-device preferred + cloud fallback) ---
 
 type StructuredSchema = ObjectSchema | ArraySchema;
 
 async function runViaFirebaseAI(
   prompt: string,
   timeoutMs: number,
+  sdkMode: SdkInferenceMode,
   schema?: StructuredSchema,
   signal?: AbortSignal
-): Promise<{ text: string }> {
+): Promise<{ text: string; inferenceSource: InferenceSource }> {
   const ai = getFirebaseAI();
 
   const limit = remoteConfig.cloudCallsPerHour;
   const count = await getCloudCallCount();
+  let effectiveMode: SdkInferenceMode = sdkMode;
+
   if (count >= limit) {
-    throw new Error(`Cloud rate limit reached (${limit} calls/hour). Try again later.`);
+    if (sdkMode === SdkInferenceMode.ONLY_IN_CLOUD) {
+      throw new Error(`Cloud rate limit reached (${limit} calls/hour). Try again later.`);
+    }
+    if (sdkMode === SdkInferenceMode.PREFER_ON_DEVICE) {
+      // Rate limit reached: force strictly on-device without silent cloud fallback
+      effectiveMode = SdkInferenceMode.ONLY_ON_DEVICE;
+    }
   }
 
-  const model = getGenerativeModel(ai, {
+  const inCloudParams: ModelParams = {
     model: CLOUD_MODEL,
     ...(schema
       ? {
@@ -280,22 +307,55 @@ async function runViaFirebaseAI(
           },
         }
       : {}),
-  });
+  };
 
-  await incrementCloudCallCount();
+  const model = getGenerativeModel(
+    ai,
+    effectiveMode === SdkInferenceMode.ONLY_IN_CLOUD
+      ? {
+          mode: SdkInferenceMode.ONLY_IN_CLOUD,
+          inCloudParams,
+        }
+      : {
+          mode: effectiveMode,
+          inCloudParams,
+          onDeviceParams: { createOptions: { ...TEXT_MODEL_OPTIONS, signal } },
+        }
+  );
 
+  const cloudOnly = effectiveMode === SdkInferenceMode.ONLY_IN_CLOUD;
+  if (cloudOnly) {
+    await withTimeout(verifyFirebaseAppCheck(), timeoutMs, 'Firebase App Check');
+  }
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+
+  const generationTimeoutMs = cloudOnly ? Math.max(timeoutMs, MIN_CLOUD_GENERATION_TIMEOUT_MS) : timeoutMs;
   const result = await withTimeout(
-    model.generateContent(prompt),
-    timeoutMs,
-    'AI generation'
+    model.generateContent(prompt, { timeout: generationTimeoutMs, signal }).catch((error: unknown) => {
+      if (error instanceof Error && /app\s*check/i.test(error.message)) {
+        throw new FirebaseAppCheckError(undefined, error);
+      }
+      throw error;
+    }),
+    generationTimeoutMs,
+    cloudOnly ? 'Cloud analysis' : 'AI generation'
   );
 
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
 
+  const inferenceSource = result.response.inferenceSource ??
+    (effectiveMode === SdkInferenceMode.ONLY_ON_DEVICE
+      ? InferenceSource.ON_DEVICE
+      : InferenceSource.IN_CLOUD);
+  if (inferenceSource !== InferenceSource.ON_DEVICE) {
+    await incrementCloudCallCount();
+  }
+
   return {
     text: result.response.text(),
+    inferenceSource,
   };
 }
 
@@ -312,12 +372,13 @@ export async function runTask(
     onProgress?: (p: number) => void;
   }
 ): Promise<{ text: string; meta: AiMeta }> {
-  const { mode, cloudConsentGiven = true, schema, signal, onProgress } = opts;
+  const { mode, cloudConsentGiven = false, schema, signal, onProgress } = opts;
   const timeoutMs = remoteConfig.aiTimeoutMs;
   const maxOnDeviceTokens = remoteConfig.onDeviceMaxTokens;
   const tokenCount = Math.ceil(prompt.length / 4);
   const availability = await checkAvailability();
   const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+  const hasModernPromptApi = typeof window !== 'undefined' && Boolean(window.LanguageModel?.create);
 
   const decision = decideRoute(
     mode,
@@ -352,24 +413,46 @@ export async function runTask(
     return { text, meta: { path: 'on-device', reason: 'local-only-task', ms } };
   }
 
-  // 2. Enforce cloud consent for cloud-only mode (Section 9.2)
-  if (mode === 'cloud-only' && !cloudConsentGiven) {
-    throw new CloudConsentRequiredError();
-  }
-
-  if (decision.path === 'cloud' && !isOnline) {
-    throw new Error('You are offline and the on-device model is unavailable.');
-  }
-
-  // 3. On-device path (with single retry before cloud fallback per Section 9.2)
+  let cloudReason = decision.reason;
   if (decision.path === 'on-device') {
+    if (availability !== 'available') {
+      throw new ModelUnavailableError('Gemini Nano is not ready for on-device text analysis.');
+    }
+
     let lastError: unknown;
+    const canUseFirebaseHybrid = isOnline && hasFirebaseConfig() && hasModernPromptApi;
+    const allowAutomaticFallback = mode === 'auto' && cloudConsentGiven;
 
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         onProgress?.(attempt === 0 ? 15 : 25);
 
-        // Run via on-device Prompt API
+        if (canUseFirebaseHybrid && attempt === 0) {
+          const res = await runViaFirebaseAI(
+            prompt,
+            timeoutMs,
+            allowAutomaticFallback
+              ? SdkInferenceMode.PREFER_ON_DEVICE
+              : SdkInferenceMode.ONLY_ON_DEVICE,
+            schema,
+            signal
+          );
+          onProgress?.(100);
+          const ms = Date.now() - start;
+          const usedOnDevice = res.inferenceSource === InferenceSource.ON_DEVICE;
+          const path = usedOnDevice ? 'on-device' : 'cloud';
+          trackStats(path);
+          return {
+            text: res.text,
+            meta: {
+              path,
+              reason: usedOnDevice ? decision.reason : 'model-unavailable',
+              ms,
+            },
+          };
+        }
+
+        // The direct Chrome API can also recover from a Firebase on-device adapter error.
         const text = await withTimeout(
           runPromptApiLocal(
             prompt,
@@ -396,46 +479,35 @@ export async function runTask(
         : new ModelUnavailableError('On-device inference failed.');
     }
 
-    // Fallback to cloud via Firebase AI Logic (C1, C2)
-    onProgress?.(50);
-    const fallbackReason: PathReason =
-      lastError instanceof Error && lastError.message.toLowerCase().includes('timed out')
-        ? 'timeout-fallback'
-        : 'model-unavailable';
-
-    if (!hasFirebaseConfig()) {
-      throw new Error(
-        'On-device inference was unavailable and Firebase is not configured for cloud fallback. Add Firebase credentials to .env.'
-      );
+    cloudReason = 'on-device-error';
+    if (lastError instanceof Error) {
+      if (/timed out|timeout/i.test(lastError.message)) cloudReason = 'timeout-fallback';
+      else if (lastError.name === 'QuotaExceededError') cloudReason = 'input-too-long';
+      else if (lastError instanceof ModelUnavailableError) cloudReason = 'model-unavailable';
     }
-
-    const cloudRes = await runViaFirebaseAI(
-      prompt,
-      timeoutMs,
-      schema,
-      signal
-    );
-    onProgress?.(100);
-    const ms = Date.now() - start;
-    trackStats('cloud');
-    return {
-      text: cloudRes.text,
-      meta: { path: 'cloud', reason: fallbackReason, ms },
-    };
   }
 
-  // 4. Direct cloud path via Firebase AI Logic (C1)
+  if (!isOnline) throw new Error('Cloud analysis needs an internet connection.');
+  if (!cloudConsentGiven) throw new CloudConsentRequiredError();
+
+  // Cloud inference, including fallback from a local attempt.
   onProgress?.(30);
   if (!hasFirebaseConfig()) {
     throw new Error('Firebase configuration missing. Add Firebase credentials to .env for cloud inference.');
   }
 
-  const cloudRes = await runViaFirebaseAI(prompt, timeoutMs, schema, signal);
+  const cloudRes = await runViaFirebaseAI(
+    prompt,
+    timeoutMs,
+    SdkInferenceMode.ONLY_IN_CLOUD,
+    schema,
+    signal
+  );
   onProgress?.(100);
   const ms = Date.now() - start;
   trackStats('cloud');
   return {
     text: cloudRes.text,
-    meta: { path: 'cloud', reason: decision.reason, ms },
+    meta: { path: 'cloud', reason: cloudReason, ms },
   };
 }

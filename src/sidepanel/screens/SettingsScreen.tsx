@@ -8,6 +8,8 @@ import { downloadOnDeviceModel } from '../../lib/ai.js';
 import { deleteAll } from '../../lib/db.js';
 import {
   hasFirebaseConfig,
+  hasGoogleOAuthConfig,
+  signInErrorMessage,
   signInWithGoogle,
   signInAnonymouslyFallback,
   signOut,
@@ -27,7 +29,7 @@ const INFERENCE_OPTIONS: Array<{ value: InferenceMode; label: string; desc: stri
   {
     value: 'prefer-on-device',
     label: 'Prefer on-device',
-    desc: 'On-device first; falls back to cloud on error or timeout.',
+    desc: 'Tries Gemini Nano first. Uses the cloud if local analysis fails and cloud processing is allowed.',
   },
   {
     value: 'cloud-only',
@@ -55,34 +57,38 @@ export function SettingsScreen({ onBack }: SettingsScreenProps) {
     setModelDownloadProgress,
   } = useAppStore();
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   const { show: showToast, ToastComponent } = useToast();
+  const firebaseConfigured = hasFirebaseConfig();
+  const googleConfigured = firebaseConfigured && hasGoogleOAuthConfig();
 
   const totalAi = statsOnDevice + statsCloud;
   const onDevicePct = totalAi > 0 ? Math.round((statsOnDevice / totalAi) * 100) : 0;
 
   const handleSignIn = async () => {
-    if (!hasFirebaseConfig()) {
-      showToast('Configure Firebase in .env first', 'info');
-      return;
-    }
+    setAuthError(null);
+    setSigningIn(true);
     try {
       await signInWithGoogle();
       showToast('Signed in with Google');
-    } catch {
-      showToast('Google sign-in unavailable', 'error');
+    } catch (error) {
+      setAuthError(signInErrorMessage(error, 'google'));
+    } finally {
+      setSigningIn(false);
     }
   };
 
   const handleAnonSignIn = async () => {
-    if (!hasFirebaseConfig()) {
-      showToast('Configure Firebase in .env first', 'info');
-      return;
-    }
+    setAuthError(null);
+    setSigningIn(true);
     try {
       await signInAnonymouslyFallback();
       showToast('Signed in anonymously');
-    } catch {
-      showToast('Anonymous sign-in failed', 'error');
+    } catch (error) {
+      setAuthError(signInErrorMessage(error, 'anonymous'));
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -97,9 +103,14 @@ export function SettingsScreen({ onBack }: SettingsScreenProps) {
   };
 
   const handleDeleteAll = async () => {
-    await deleteAll();
-    setDeleteAllOpen(false);
-    showToast('All history deleted');
+    try {
+      await deleteAll();
+      showToast('All history deleted');
+    } catch {
+      showToast('Could not delete all history. Try again.', 'error');
+    } finally {
+      setDeleteAllOpen(false);
+    }
   };
 
   const handleDownloadModel = async () => {
@@ -116,15 +127,15 @@ export function SettingsScreen({ onBack }: SettingsScreenProps) {
   };
 
   return (
-    <div className="flex flex-col h-full bg-bg">
-      <div className="flex items-center gap-3 px-4 py-3 bg-surface border-b border-border">
-        <button onClick={onBack} aria-label="Back" className="p-1 text-muted hover:text-text">
+    <div className="settings-screen flex flex-col h-full min-h-0">
+      <div className="panel-header !justify-start">
+        <button onClick={onBack} aria-label="Back" className="panel-icon-button">
           <ArrowLeft size={20} />
         </button>
-        <h1 className="text-subtitle font-semibold text-text">Settings</h1>
+        <h1 className="panel-title">Settings</h1>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-6">
+      <div className="panel-main panel-screen settings-body">
         {modelAvailability === 'downloadable' && (
           <section className="p-3 bg-surface border border-border rounded-card flex flex-col gap-2">
             <p className="text-body font-medium text-text">On-device Gemini Nano</p>
@@ -156,7 +167,7 @@ export function SettingsScreen({ onBack }: SettingsScreenProps) {
           </section>
         )}
 
-        <section>
+        <section className="settings-mode">
           <h2 className="text-body font-semibold text-text mb-3">Inference mode</h2>
           <div className="flex flex-col gap-2">
             {INFERENCE_OPTIONS.map(({ value, label, desc }) => (
@@ -189,8 +200,8 @@ export function SettingsScreen({ onBack }: SettingsScreenProps) {
           <h2 className="text-body font-semibold text-text mb-2">Cloud consent</h2>
           <label className="flex items-center justify-between gap-3 p-3 bg-surface border border-border rounded-card cursor-pointer">
             <div>
-              <p className="text-body text-text">Allow sending long pages to the cloud</p>
-              <p className="text-caption text-muted">Required for cloud-only mode</p>
+              <p className="text-body text-text">Allow cloud processing</p>
+              <p className="text-caption text-muted">Required for cloud-only mode and cloud fallback</p>
             </div>
             <input
               type="checkbox"
@@ -223,18 +234,32 @@ export function SettingsScreen({ onBack }: SettingsScreenProps) {
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <button
-                  onClick={handleSignIn}
-                  className="flex items-center gap-2 text-body text-accent font-medium"
-                >
-                  <LogIn size={16} /> Sign in with Google
-                </button>
-                <button
-                  onClick={handleAnonSignIn}
-                  className="text-left text-caption text-muted hover:text-text"
-                >
-                  Or enable anonymous cloud sync
-                </button>
+                {googleConfigured ? (
+                  <button
+                    onClick={handleSignIn}
+                    disabled={signingIn}
+                    className="flex items-center gap-2 text-body text-accent font-medium disabled:opacity-50"
+                  >
+                    <LogIn size={16} /> Sign in with Google
+                  </button>
+                ) : (
+                  <p className="text-caption text-muted">
+                    {firebaseConfigured
+                      ? 'Google sign-in needs a Chrome Extension OAuth client ID in this build.'
+                      : 'Configure Firebase to enable account sign-in.'}
+                  </p>
+                )}
+                {firebaseConfigured && (
+                  <button
+                    onClick={handleAnonSignIn}
+                    disabled={signingIn}
+                    className="text-left text-caption text-accent hover:underline disabled:opacity-50"
+                  >
+                    Start an anonymous Firebase session
+                  </button>
+                )}
+                <p className="text-caption text-muted">Local history is available without an account.</p>
+                {authError && <p role="alert" className="text-caption text-risk-high break-words">{authError}</p>}
               </div>
             )}
           </div>

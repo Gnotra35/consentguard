@@ -6,6 +6,7 @@ export type PathReason =
   | 'model-available'
   | 'input-too-long'
   | 'model-unavailable'
+  | 'on-device-error'
   | 'timeout-fallback'
   | 'offline'
   | 'user-setting'
@@ -106,6 +107,12 @@ export type BadgeState =
   | { kind: 'policy' }
   | { kind: 'pii'; count: number }
   | { kind: 'downloading' };
+
+export interface ActiveBrowserTab {
+  tabId: number;
+  url: string;
+  title: string;
+}
 
 // Message protocol types
 export type Message =

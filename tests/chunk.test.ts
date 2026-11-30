@@ -32,8 +32,17 @@ describe('chunkText', () => {
     const { chunks } = chunkText(paras, 50); // very small chunks
     expect(chunks.length).toBeGreaterThan(1);
     chunks.forEach((chunk) => {
-      expect(chunk.length).toBeLessThanOrEqual(50 * 4 + 100 * 4); // some overlap allowed
+      expect(chunk.length).toBeLessThanOrEqual(50 * 4);
     });
+  });
+
+  it('fits a long paragraph following a short one into the budget without losing its end', () => {
+    const longParagraph = 'a'.repeat(750) + 'Last sentence.';
+    const { chunks } = chunkText(`Intro\n\n${longParagraph}`, 50);
+
+    expect(chunks[0]).toBe('Intro');
+    expect(chunks.every((chunk) => chunk.length <= 200)).toBe(true);
+    expect(chunks.at(-1)).toMatch(/Last sentence\.$/);
   });
 });
 

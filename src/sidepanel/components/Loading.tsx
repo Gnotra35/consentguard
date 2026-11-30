@@ -1,3 +1,5 @@
+import { Check } from 'lucide-react';
+
 interface LoadingProps {
   text?: string;
 }
@@ -35,24 +37,23 @@ interface StepProgressProps {
 
 export function StepProgress({ steps, current }: StepProgressProps) {
   return (
-    <div className="flex flex-col gap-2 py-4" aria-live="polite">
+    <ol className="scan-steps" aria-live="polite">
       {steps.map((step, i) => {
         const done = i < current;
         const active = i === current;
         return (
-          <div key={i} className={`flex items-center gap-2 text-body ${done ? 'text-muted line-through' : active ? 'text-text font-medium' : 'text-muted opacity-50'}`}>
+          <li key={step} className="scan-steps__row" aria-current={active ? 'step' : undefined}>
             {done ? (
-              <span className="w-4 h-4 rounded-full bg-ondevice text-white flex items-center justify-center text-[10px]">✓</span>
+              <Check size={16} className="text-ondevice shrink-0" aria-label="Complete" />
             ) : active ? (
-              <span className="w-4 h-4 rounded-full border-2 border-accent border-t-transparent animate-spin inline-block" />
+              <span className="w-4 h-4 shrink-0 rounded-full border-2 border-accent border-t-transparent animate-spin" aria-hidden="true" />
             ) : (
-              <span className="w-4 h-4 rounded-full border border-muted" />
+              <span className="w-4 h-4 shrink-0 rounded-full border border-muted" aria-hidden="true" />
             )}
             {step}
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
-

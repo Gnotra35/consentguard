@@ -53,4 +53,9 @@ describe('decideRoute', () => {
     expect(decision.path).toBe('cloud');
     expect(decision.reason).toBe('model-unavailable');
   });
+
+  it('lets Gemini Nano try a prompt above the estimate in prefer-on-device mode', () => {
+    const decision = decideRoute('prefer-on-device', 'policy-extract', 3500, 'available', true, 3000);
+    expect(decision).toEqual({ path: 'on-device', reason: 'model-available' });
+  });
 });

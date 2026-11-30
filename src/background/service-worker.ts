@@ -3,6 +3,7 @@
  * No AI calls, no sensitive data stored here.
  */
 
+import { OPEN_WEB_PAGE_MESSAGE, resolveActiveTab } from '../lib/activeTab.js';
 import type { BadgeState, Message, MessageResponse } from '../types/index.js';
 
 chrome.sidePanel
@@ -43,17 +44,12 @@ function applyIconBadge(state: BadgeState, tabId?: number): void {
 chrome.runtime.onMessage.addListener(
   (message: Message, sender, sendResponse: (r: MessageResponse) => void) => {
     if (message.type === 'GET_ACTIVE_TAB') {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        const tab = tabs[0];
-        if (tab && tab.url && tab.id !== undefined) {
-          sendResponse({
-            ok: true,
-            data: { url: tab.url, title: tab.title ?? '', tabId: tab.id },
-          });
-        } else {
-          sendResponse({ ok: false, error: 'No active tab found' });
-        }
-      });
+      resolveActiveTab().then(
+        (tab) => {
+          sendResponse(tab ? { ok: true, data: tab } : { ok: false, error: OPEN_WEB_PAGE_MESSAGE });
+        },
+        () => sendResponse({ ok: false, error: OPEN_WEB_PAGE_MESSAGE })
+      );
       return true;
     }
 

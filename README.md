@@ -6,6 +6,44 @@
 
 ConsentGuard is a Chrome Manifest V3 side-panel extension built for the **#BuildHybridAI 2026 hackathon**. It uses **Firebase AI Logic hybrid inference** — running Gemini Nano on-device in Chrome when available, falling back to cloud Gemini for long documents.
 
+## Run the demo
+
+Use desktop Chrome and Node.js 20 or later. The extension loads without a Firebase account. Local policy analysis requires Gemini Nano to be ready in Chrome, and PII Shield's pattern-based checks work even while the model is unavailable. For model prerequisites, see [Chrome's Prompt API setup guide](https://developer.chrome.com/docs/ai/prompt-api).
+
+### 1. Build and load ConsentGuard
+
+```bash
+git clone https://github.com/Gnotra35/consentguard.git
+cd consentguard
+npm ci
+npm run build
+```
+
+1. Go to `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and select the generated `dist` folder inside the repository.
+3. Click the ConsentGuard icon to open the side panel. Complete or skip the welcome flow. If the panel offers a Gemini Nano download, finish that setup before testing policy analysis.
+
+Use **Reload** on the ConsentGuard card after rebuilding. [Chrome's unpacked extension guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
+
+### 2. Serve the included demo pages
+
+In a terminal opened at the repository root, run the following and keep it running during the demo.
+
+```bash
+npm exec -- vite demo --host localhost --port 3000 --strictPort
+```
+
+If port 3000 is busy, use another port in the command and in the demo URLs.
+
+| Demo | Steps |
+|---|---|
+| [Short privacy policy](http://localhost:3000/policy-short.html) | In ConsentGuard Settings, select **On-device only**. With the demo page active, open **Summary** and click **Analyze this page**. Look for the risk score, **Why this score**, and the **On-device** badge. |
+| [PII Shield demo form](http://localhost:3000/form.html) | Open **Shield**, click a form field, and enter a sample email such as `demo@example.com`. Select **Redact** on the finding. You can also paste sample text directly into Shield. |
+| Rights request draft | Open **Request**, select **Access**, and enter a fictional company and sample contact details. Click **Generate request**, then use **Save** to keep the template. |
+| [Long privacy policy](http://localhost:3000/policy-long.html) | To show cloud processing, complete the optional Firebase setup below, select **Cloud only**, and enable **Allow cloud processing**. Analyze the demo policy and look for the **Cloud** badge. |
+
+If **Summary** asks you to open a web page first, switch from `chrome://extensions` to one of the demo tabs. If Gemini Nano is unavailable, you can still use the Shield demo.
+
 ---
 
 ## Screenshots
@@ -40,17 +78,22 @@ import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from 'fireb
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 const model = getGenerativeModel(ai, {
   mode: InferenceMode.PREFER_ON_DEVICE,
-  inCloudParams: { model: 'gemini-2.5-flash-lite' },
-  onDeviceParams: { promptOptions: { responseConstraint: schema } },
+  inCloudParams: { model: 'gemini-3.5-flash-lite' },
+  onDeviceParams: {
+    createOptions: {
+      expectedInputs: [{ type: 'text', languages: ['en'] }],
+      expectedOutputs: [{ type: 'text', languages: ['en'] }],
+    },
+  },
 });
 const result = await model.generateContent(prompt);
-// Check result.response.inferenceSource ('ON_DEVICE' | 'IN_CLOUD')
+// Check result.response.inferenceSource ('on_device' | 'in_cloud')
 ```
 
 Hybrid routing:
 1. Check on-device availability via Chrome's Prompt API (`LanguageModel.availability()`, with legacy `window.ai.languageModel` fallback)
 2. If `available` and within `ON_DEVICE_MAX_TOKENS`, run on-device; badge shows **On-device**
-3. If unavailable, timeout, or input too large → fall back to cloud Gemini via Firebase AI Logic; badge shows **Cloud**
+3. If the local model is unavailable or cannot process the input, use cloud Gemini via Firebase AI Logic only when cloud processing is allowed. **Prefer on-device** tries Nano before falling back, including when the token estimator predicts a large input.
 4. PII Shield is **always on-device only** — no network calls, ever.
 
 ---
@@ -77,61 +120,47 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for details.
 
 ---
 
-## Setup & Install
+## Optional Firebase setup
 
-### Prerequisites
-- Node.js 20+
-- Chrome 128+ (desktop) with Gemini Nano enabled
-- A Firebase project (see below)
-
-### 1. Clone & install
-```bash
-git clone https://github.com/YOUR_USERNAME/consentguard
-cd consentguard
-npm install
-```
-
-### 2. Configure Firebase
-Copy `.env.example` to `.env` and fill in your values:
+Cloud inference and optional account sync use your own Firebase project. Copy `.env.example` to `.env` and fill in your values.
 ```bash
 cp .env.example .env
 ```
+
+In PowerShell, you can use `Copy-Item .env.example .env`.
 
 **Firebase project setup:**
 1. Go to [Firebase Console](https://console.firebase.google.com) → New project
 2. Add a Web app → copy the config values into `.env`
 3. Enable **Firebase AI Logic** (Gemini Developer API) in the console
-4. Enable **App Check** → register the web app → create a **debug token** → paste it as `VITE_APPCHECK_DEBUG_TOKEN`
+4. Set `VITE_APPCHECK_DEBUG_TOKEN=true` for local testing, then register the generated debug token using the steps below.
 5. Enable **Authentication** → Google provider + Anonymous provider. For the Chrome extension OAuth client, create a client ID in [Google Cloud Console](https://console.cloud.google.com) (Application type: Chrome Extension, Extension ID from `chrome://extensions`). Set `VITE_GOOGLE_OAUTH_CLIENT_ID`.
 6. Enable **Firestore** in production mode and publish the rules from `docs/ARCHITECTURE.md`
 7. Set up **Remote Config** with the parameters from `docs/ARCHITECTURE.md` (or rely on in-code defaults)
 
-### 3. Enable Gemini Nano in Chrome
-1. Open `chrome://flags` → enable `#optimization-guide-on-device-model`
-2. Open `chrome://on-device-internals` → check model status
-3. Follow the [Chrome Built-in AI docs](https://developer.chrome.com/docs/ai/built-in) for the latest flags
+Run `npm run build`, then reload ConsentGuard from `chrome://extensions`. Keep `.env` and App Check debug tokens local. [Firebase App Check debug setup](https://firebase.google.com/docs/app-check/web/debug-provider)
 
-### 4. Build & load
-```bash
-npm run build
-```
-Then in Chrome: **Extensions → Load unpacked → select `dist/`**
+### Move history between unpacked installs
+
+Each unpacked extension ID has its own Chrome storage. On the older ConsentGuard entry, open **History → Export history**. Then open **History → Import history** in the current entry and choose the exported file. Re-importing the same file merges entries by ID. Keep the export private if it contains sites you analyzed.
+
+For Google sign-in, use the extension ID of the copy you actually run, such as the private demo. Enable the Google provider in Firebase Authentication and create a **Chrome Extension** OAuth client in the same Google Cloud project with that ID. Put the client ID in `VITE_GOOGLE_OAUTH_CLIENT_ID`, then rebuild and reload the extension.
 
 ---
 
 ## Judge Test Steps (App Check Debug Token)
 
-1. Set `VITE_APPCHECK_DEBUG_TOKEN` to the token registered in Firebase Console
-2. Build and load the extension
-3. Open DevTools console → verify no App Check errors
-4. Open the ConsentGuard side panel → Analyze a privacy policy page
+1. Set `VITE_APPCHECK_DEBUG_TOKEN=true` in your local `.env`, then build and load the extension.
+2. Open the ConsentGuard side panel. Right-click inside it, select **Inspect**, and open the **Console**. Find the `Firebase App Check debug token` message. If needed, keep DevTools open and reload the side panel to log the token again.
+3. In Firebase Console, open **App Check → Apps**. Find the Web app matching `VITE_FIREBASE_APP_ID`, open its menu, select **Manage debug tokens**, and register the token from the console. Keep the token private.
+4. Reopen the panel and retry the analysis. If Firebase is still throttling a previous failed token exchange, wait for the retry time shown in the console.
 
 ---
 
 ## Privacy
 
 - PII Shield **never** leaves your device
-- Policy text is sent to cloud **only** as a fallback for long documents, with your explicit consent
+- Cloud analysis sends the policy text needed for the task to Gemini through Firebase when cloud processing is allowed.
 - No raw page text or PII is stored in Firestore
 - No analytics, no ads, no third-party trackers
 
@@ -141,7 +170,7 @@ See [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full privacy policy.
 
 ## Limitations
 
-- Gemini Nano on-device requires Chrome 128+ with the model downloaded
+- On-device analysis requires a compatible version of desktop Chrome and the Gemini Nano model installed.
 - Cloud fallback requires internet and your consent
 - Rights requests are informational only — not legal advice
 - English only in this release

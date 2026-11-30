@@ -4,7 +4,7 @@
  */
 
 import { extractPolicyText } from '../content/extractPolicyText.js';
-import type { BadgeState, Message, MessageResponse } from '../types/index.js';
+import type { ActiveBrowserTab, BadgeState, Message, MessageResponse } from '../types/index.js';
 
 export function sendToWorker<T>(message: Message): Promise<MessageResponse<T>> {
   return chrome.runtime.sendMessage(message);
@@ -14,12 +14,8 @@ export function sendToTab<T>(tabId: number, message: Message): Promise<MessageRe
   return chrome.tabs.sendMessage(tabId, message);
 }
 
-export async function getActiveTab(): Promise<{
-  url: string;
-  title: string;
-  tabId: number;
-} | null> {
-  const resp = await sendToWorker<{ url: string; title: string; tabId: number }>({
+export async function getActiveTab(): Promise<ActiveBrowserTab | null> {
+  const resp = await sendToWorker<ActiveBrowserTab>({
     type: 'GET_ACTIVE_TAB',
   });
   if (!resp?.ok) return null;
@@ -45,12 +41,21 @@ export async function getPageText(tabId: number): Promise<{
   }
 
   // Fallback: execute extraction directly via scripting permission
-  const injected = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: extractPolicyText,
-  });
-  const result = injected[0]?.result;
-  return result ?? null;
+  try {
+    const injected = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: extractPolicyText,
+    });
+    return injected[0]?.result ?? null;
+  } catch (error) {
+    if (error instanceof Error && /extension manifest must request permission|cannot access contents of (?:the )?url/i.test(error.message)) {
+      throw new Error(
+        'Chrome blocked page access. Click the ConsentGuard icon in the Chrome toolbar while this page is open, then try Analyze again.',
+        { cause: error }
+      );
+    }
+    throw error;
+  }
 }
 
 export async function applyRedaction(

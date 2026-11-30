@@ -62,3 +62,4 @@ declare module 'lucide-react' {
   export const User: LucideIcon;
   export const X: LucideIcon;
 }
+

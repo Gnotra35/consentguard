@@ -74,8 +74,8 @@ Output: { path: 'on-device'|'cloud', reason: PathReason }
 1. Panel requests page text from content script
 2. Text hashed and checked against 24h local cache
 3. Tokens estimated, routing decided
-4. If short → single prompt (extract + merge)
-5. If long → map each chunk through `policyExtractPrompt`, merge in code, then `policyMergePrompt` for summary
+4. Use one prompt for short policies and cloud-only analysis
+5. For policies that exceed the on-device budget, extract facts from each chunk, merge in code, then call `policyMergePrompt` for the summary
 6. `computeRisk` applied deterministically to facts
 7. Result cached in `chrome.storage.local`
 8. Saved to Firestore (if signed in) – derived fields only
@@ -111,7 +111,7 @@ service cloud.firestore {
 | Key | Default | Purpose |
 |-----|---------|---------|
 | `ON_DEVICE_MAX_TOKENS` | 3000 | Token threshold for on-device path |
-| `ENABLE_CHUNKING` | true | Enable map-reduce for long documents |
+| `ENABLE_CHUNKING` | true | Enable map-reduce for policies that exceed the on-device budget |
 | `AI_TIMEOUT_MS` | 20000 | On-device timeout before cloud fallback |
 | `RISK_WEIGHTS_JSON` | see risk.ts | Risk scoring weights |
 | `CLOUD_CALLS_PER_HOUR` | 20 | Client-side rate limit |

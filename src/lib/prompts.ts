@@ -27,18 +27,6 @@ export const policyExtractSchema = Schema.object({
     grievanceContact: Schema.string({ nullable: true }),
     redFlags: Schema.array({ items: Schema.string() }),
   },
-  required: [
-    'dataCollected',
-    'sharedWith',
-    'retention',
-    'userRights',
-    'deletionPossible',
-    'sellsData',
-    'sensitiveData',
-    'crossBorder',
-    'grievanceContact',
-    'redFlags',
-  ],
 });
 
 /** Structured schema for full PolicyFacts with summary */
@@ -56,19 +44,6 @@ export const policyFullSchema = Schema.object({
     grievanceContact: Schema.string({ nullable: true }),
     redFlags: Schema.array({ items: Schema.string() }),
   },
-  required: [
-    'summary',
-    'dataCollected',
-    'sharedWith',
-    'retention',
-    'userRights',
-    'deletionPossible',
-    'sellsData',
-    'sensitiveData',
-    'crossBorder',
-    'grievanceContact',
-    'redFlags',
-  ],
 });
 
 /** Structured schema for contextual PII detection */
@@ -78,7 +53,6 @@ export const piiContextualSchema = Schema.array({
       type: Schema.string(),
       text: Schema.string(),
     },
-    required: ['type', 'text'],
   }),
 });
 
@@ -114,7 +88,7 @@ ${wrapData(chunk)}`;
 }
 
 /**
- * Single-pass prompt for short policies: extracts facts and writes a max-5-bullet summary.
+ * Single-pass prompt: extracts facts and writes a max-5-bullet summary.
  */
 export function policySinglePassPrompt(text: string): string {
   return `You are a privacy policy analyst. Extract facts from the privacy policy text below and write a plain-language summary.

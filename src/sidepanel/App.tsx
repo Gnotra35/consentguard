@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header.js';
 import { TabBar } from './components/TabBar.js';
 import { SummaryScreen } from './screens/SummaryScreen.js';
@@ -17,6 +17,7 @@ export type { TabId } from './store.js';
 
 export default function App() {
   const [showSettings, setShowSettings] = useState(false);
+  const mainPanel = useRef<HTMLElement>(null);
   const {
     activeTab,
     setActiveTab,
@@ -28,6 +29,10 @@ export default function App() {
     setActiveField,
     syncStatsFromStorage,
   } = useAppStore();
+
+  useEffect(() => {
+    if (mainPanel.current) mainPanel.current.scrollTop = 0;
+  }, [activeTab, onboardingDone]);
 
   useEffect(() => {
     // Workflow W4: Startup sequence (non-blocking)
@@ -110,36 +115,29 @@ export default function App() {
     return <OnboardingFlow />;
   }
 
-  if (showSettings) {
-    return (
-      <div className="flex flex-col h-screen bg-bg">
-        <SettingsScreen onBack={() => setShowSettings(false)} />
-      </div>
-    );
-  }
-
-  const renderScreen = () => {
-    switch (activeTab) {
-      case 'summary':
-        return <SummaryScreen />;
-      case 'shield':
-        return <ShieldScreen />;
-      case 'request':
-        return <RequestScreen />;
-      case 'history':
-        return <HistoryScreen />;
-    }
-  };
-
   return (
-    <div className="flex flex-col h-screen bg-bg overflow-hidden">
-      <Header onOpenSettings={() => setShowSettings(true)} />
-      <main className="flex-1 overflow-y-auto">{renderScreen()}</main>
-      <TabBar
-        active={activeTab}
-        onChange={setActiveTab}
-        shieldBadge={piiFindings.length}
-      />
-    </div>
+    <>
+      <div hidden={showSettings}>
+        <div className="panel-frame">
+          <Header onOpenSettings={() => setShowSettings(true)} />
+          <main className="panel-main" ref={mainPanel}>
+            <div hidden={activeTab !== 'summary'}>
+              <SummaryScreen visible={!showSettings && activeTab === 'summary'} />
+            </div>
+            {activeTab === 'shield' && <ShieldScreen />}
+            {activeTab === 'request' && <RequestScreen />}
+            {activeTab === 'history' && (
+              <HistoryScreen onOpenSettings={() => setShowSettings(true)} />
+            )}
+          </main>
+          <TabBar active={activeTab} onChange={setActiveTab} shieldBadge={piiFindings.length} />
+        </div>
+      </div>
+      {showSettings && (
+        <div className="panel-frame">
+          <SettingsScreen onBack={() => setShowSettings(false)} />
+        </div>
+      )}
+    </>
   );
 }

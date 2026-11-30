@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Copy, Mail, Save } from 'lucide-react';
+import { Copy, FileEdit, Mail, Save } from 'lucide-react';
 import { useAppStore } from '../store.js';
 import { useToast } from '../components/Toast.js';
 import { ErrorState } from '../components/ErrorState.js';
@@ -125,9 +125,12 @@ export function RequestScreen() {
   const wordCount = draft.trim().split(/\s+/).filter(Boolean).length;
 
   return (
-    <div className="p-4 flex flex-col gap-4">
+    <div className="panel-screen request-screen">
+      <div className="panel-heading">
+        <div className="panel-heading__icon" aria-hidden="true"><FileEdit size={19} /></div>
+        <h1 className="panel-title">Exercise your rights</h1>
+      </div>
       <div>
-        <p className="text-body font-semibold text-text mb-2">Exercise your rights</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Request type">
           {REQUEST_TYPES.map(({ id, label }) => (
             <button
@@ -147,7 +150,7 @@ export function RequestScreen() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="panel-card request-form flex flex-col gap-3 p-4">
         <div>
           <label htmlFor="cg-req-company" className="text-caption text-muted block mb-1">
             Company

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Cpu, Download } from 'lucide-react';
 import { useAppStore } from '../store.js';
 import { checkAvailability, downloadOnDeviceModel } from '../../lib/ai.js';
-import { hasFirebaseConfig, signInWithGoogle } from '../../lib/firebase.js';
+import { hasFirebaseConfig, hasGoogleOAuthConfig, signInErrorMessage, signInWithGoogle } from '../../lib/firebase.js';
 import type { ModelAvailability } from '../../types/index.js';
+import { SecurityArt } from './SecurityArt.js';
 
 export function OnboardingFlow() {
   const [step, setStep] = useState(0);
@@ -23,15 +24,18 @@ export function OnboardingFlow() {
   ];
 
   return (
-    <div className="flex flex-col h-screen bg-bg p-6">
-      {steps[step]}
-      <div className="flex gap-1 justify-center mt-4">
-        {steps.map((_, i) => (
-          <span
-            key={i}
-            className={`w-2 h-2 rounded-full ${i === step ? 'bg-accent' : 'bg-border'}`}
-          />
-        ))}
+    <div className="panel-frame panel-onboarding">
+      <div className="panel-main panel-screen">
+        {steps[step]}
+        <div className="flex gap-1.5 justify-center" aria-label={`Setup step ${step + 1} of ${steps.length}`}>
+          {steps.map((_, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className={`h-2 rounded-full ${i === step ? 'w-5 bg-accent' : 'w-2 bg-border'}`}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -39,63 +43,94 @@ export function OnboardingFlow() {
 
 function WelcomeStep({ onNext }: { onNext: () => void }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center gap-6 text-center">
-      <svg width="64" height="64" viewBox="0 0 128 128" aria-hidden="true">
-        <defs>
-          <linearGradient id="ob-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#4F46E5" />
-            <stop offset="1" stopColor="#7C3AED" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M64 8 L110 26 V62 C110 90 90 110 64 120 C38 110 18 90 18 62 V26 Z"
-          fill="url(#ob-g)"
-        />
-        <path
-          d="M42 64 L58 80 L88 48"
-          fill="none"
-          stroke="#FFFFFF"
-          strokeWidth="11"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="100" cy="100" r="15" fill="#16A34A" stroke="#FFFFFF" strokeWidth="5" />
-      </svg>
-
-      <div>
-        <h1 className="text-screen-title font-semibold text-text">ConsentGuard</h1>
-        <p className="text-body text-muted mt-1">Understand it. Protect it. Claim it.</p>
+    <div className="cg-welcome">
+      <style>{WELCOME_STYLES}</style>
+      <div className="onboarding-art">
+        <svg className="cg-welcome-waves" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M0 90q100-50 200 0t200 0 200 0 200 0" />
+          <path d="M0 100q100-55 200 0t200 0 200 0 200 0" />
+          <path d="M0 110q100-40 200 0t200 0 200 0 200 0" />
+        </svg>
+        <SecurityArt />
+        <div className="min-w-0">
+          <p className="cg-welcome-brand">ConsentGuard</p>
+          <h1>Your Data. Your Control.</h1>
+          <p className="cg-welcome-description">Understand privacy policies and spot sensitive information before sharing it.</p>
+        </div>
       </div>
 
-      <div className="w-full space-y-2 text-left">
+      <ul className="panel-card cg-welcome-promises">
         {[
           'Your personal data never leaves your device in PII Shield.',
           'You always see where your data was processed.',
           'We never store the pages you read.',
           'No tracking, no ads, no analytics.',
         ].map((promise, i) => (
-          <div key={i} className="flex items-start gap-2 text-body text-text">
-            <span className="text-ondevice mt-0.5">✓</span>
+          <li key={i}>
+            <span aria-hidden="true">✓</span>
             <span>{promise}</span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
 
+      <div className="cg-welcome-actions">
       <button
         onClick={onNext}
-        className="w-full py-2.5 bg-accent text-white rounded-input font-medium hover:opacity-90 transition-opacity"
+        className="cg-welcome-next"
       >
         Next
       </button>
       <button
         onClick={() => useAppStore.getState().setOnboardingDone(true)}
-        className="text-caption text-muted hover:text-text"
+        className="cg-welcome-skip"
       >
         Skip
       </button>
+      </div>
     </div>
   );
 }
+
+const WELCOME_STYLES = `
+  .panel-onboarding .cg-welcome { display: grid; gap: 9px; }
+  .panel-onboarding .cg-welcome .onboarding-art {
+    position: relative; isolation: isolate; overflow: clip; display: flex; align-items: flex-start; gap: 10px;
+    padding: 13px; color: #fffdf8; border-color: #d4a853b3; border-radius: 12px;
+    background: radial-gradient(ellipse at top right,#ffb87335,transparent 67%),linear-gradient(115deg,#2c1810,#5d3825);
+  }
+  .cg-welcome-brand { color: #ffce9c; font-size: .74rem; font-weight: 710; letter-spacing: .06em; }
+  .cg-welcome h1 { font-size: clamp(1.15rem,5vw,1.5rem); font-weight: 740; line-height: 1.16; letter-spacing: -.035em; margin-top: 2px; }
+  .cg-welcome-description { color: #f0ddc9; font-size: .88rem; line-height: 1.4; margin-top: 4px; }
+  .cg-welcome-waves { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  .cg-welcome-waves path { fill: none; stroke: #d4a853; opacity: .32; }
+  .cg-welcome-waves path:nth-child(2) { stroke: #ffb873; opacity: .26; }
+  .panel-onboarding .cg-welcome .cg-welcome-promises { padding: 3px 10px; }
+  .cg-welcome-promises li { display: flex; align-items: start; gap: 7px; padding-block: 7px; font-size: .88rem; }
+  .cg-welcome-promises li + li { border-top: 1px solid var(--border); }
+  .cg-welcome-promises li > span:first-child { color: var(--ondevice); flex: none; font-weight: 700; }
+  .cg-welcome-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px; }
+  .cg-welcome-actions button { min-height: 37px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px; font-weight: 660; }
+  .cg-welcome-actions .cg-welcome-next { color: var(--primary-text); background: var(--primary-fill); }
+  .cg-welcome-actions .cg-welcome-next:hover { box-shadow: 0 0 12px #d4a85366; }
+  .cg-welcome-actions .cg-welcome-skip { color: var(--accent); background: var(--surface); }
+  .cg-welcome-actions .cg-welcome-skip:hover { background: var(--accent-soft); }
+  .cg-welcome-actions button:active { transform: translateY(1px); }
+  @media (max-width: 300px) and (max-height: 365px) {
+    .panel-onboarding .cg-welcome { gap: 6px; }
+    .panel-onboarding .cg-welcome .onboarding-art { padding: 8px; }
+    .cg-welcome-description { font-size: .8rem; }
+    .cg-welcome-promises li { padding-block: 4px; font-size: .84rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cg-welcome { animation: cg-welcome-enter .25s ease-out; }
+    .cg-welcome-waves path { animation: cg-welcome-wave 9s linear infinite; }
+    .cg-welcome-waves path:nth-child(2) { animation-duration: 13s; animation-direction: reverse; }
+    .cg-welcome-waves path:nth-child(3) { animation-duration: 17s; }
+    .cg-welcome-actions button { transition: background-color .16s ease,box-shadow .16s ease,transform .12s ease; }
+  }
+  @keyframes cg-welcome-enter { from { opacity: .7; transform: translateY(4px); } }
+  @keyframes cg-welcome-wave { to { transform: translateX(-400px); } }
+`;
 
 function SetupStep({
   avail,
@@ -207,20 +242,19 @@ function SetupStep({
 
 function SignInStep({ onFinish }: { onFinish: () => void }) {
   const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const googleConfigured = hasFirebaseConfig() && hasGoogleOAuthConfig();
 
   const handleGoogleSignIn = async () => {
-    if (!hasFirebaseConfig()) {
-      onFinish();
-      return;
-    }
+    setError(null);
     setSigningIn(true);
     try {
       await signInWithGoogle();
-    } catch {
-      // Allow proceeding signed out
+      onFinish();
+    } catch (error) {
+      setError(signInErrorMessage(error, 'google'));
     } finally {
       setSigningIn(false);
-      onFinish();
     }
   };
 
@@ -231,7 +265,7 @@ function SignInStep({ onFinish }: { onFinish: () => void }) {
         Sign in to sync your analysis history across devices. All features work without an account.
       </p>
 
-      <button
+      {googleConfigured && <button
         onClick={handleGoogleSignIn}
         disabled={signingIn}
         className="w-full py-2.5 border border-border text-text rounded-input font-medium hover:bg-surface transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
@@ -255,7 +289,8 @@ function SignInStep({ onFinish }: { onFinish: () => void }) {
           />
         </svg>
         {signingIn ? 'Signing in...' : 'Sync history with Google'}
-      </button>
+      </button>}
+      {error && <p role="alert" className="text-caption text-risk-high break-words">{error}</p>}
 
       <button
         onClick={onFinish}

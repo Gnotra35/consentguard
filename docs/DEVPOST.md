@@ -34,7 +34,7 @@ ConsentGuard is a Chrome side-panel extension that acts as your privacy copilot.
 **1. Policy Summarizer**
 Navigate to any privacy policy page and hit Analyze. ConsentGuard reads the policy, extracts structured facts (what's collected, who it's shared with, retention period, your rights), and computes a deterministic risk score from 0–100 based on configurable signals. You see a plain-language summary in seconds.
 
-**2. PII Shield**
+**2. PII Shield** 
 As you type into forms, ConsentGuard quietly watches for personal identifiers — Indian phone numbers, Aadhaar (Verhoeff checksum validated), PAN, credit card numbers (Luhn validated), IFSC codes, email addresses, and dates of birth. Found something sensitive? Redact it in one click. This feature is 100% on-device: no network calls, ever.
 
 **3. Rights Request Writer**

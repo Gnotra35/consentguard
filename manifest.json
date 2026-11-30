@@ -6,10 +6,12 @@
   "permissions": [
     "sidePanel",
     "activeTab",
+    "tabs",
     "scripting",
     "storage",
     "identity"
   ],
+  "host_permissions": ["http://localhost/*"],
   "background": {
     "service_worker": "src/background/service-worker.ts",
     "type": "module"

@@ -4,7 +4,7 @@
  * Map-reduce chunking, JSON repair retry, deterministic risk scoring, caching.
  */
 
-import { runTask } from './ai.js';
+import { CloudConsentRequiredError, runTask } from './ai.js';
 import { chunkText, estimateTokens } from './chunk.js';
 import {
   policyExtractPrompt,
@@ -19,6 +19,7 @@ import { parseJson } from './jsonRepair.js';
 import { computeRisk } from './risk.js';
 import { remoteConfig } from './remoteConfig.js';
 import { saveAnalysis } from './db.js';
+import { FirebaseAppCheckError } from './firebase.js';
 import type {
   AnalysisResult,
   InferenceMode,
@@ -123,19 +124,16 @@ export function mergeFacts(factsArray: Partial<PolicyFacts>[]): Partial<PolicyFa
 /** Parses JSON or retries once with a repair prompt (Section 9.4) */
 async function parseWithRepair<T>(
   rawText: string,
-  mode: InferenceMode,
-  cloudConsentGiven: boolean
+  runPolicyTask: (prompt: string) => ReturnType<typeof runTask>
 ): Promise<T | null> {
   const direct = parseJson<T>(rawText);
   if (direct !== null) return direct;
 
   try {
-    const repaired = await runTask('policy-extract', jsonRepairPrompt(rawText), {
-      mode,
-      cloudConsentGiven,
-    });
+    const repaired = await runPolicyTask(jsonRepairPrompt(rawText));
     return parseJson<T>(repaired.text);
-  } catch {
+  } catch (error) {
+    if (error instanceof FirebaseAppCheckError || error instanceof CloudConsentRequiredError) throw error;
     return null;
   }
 }
@@ -158,17 +156,20 @@ export async function analyzePolicy(
       ? { mode: optsOrMode, onStep: legacyOnStep }
       : optsOrMode;
 
-  const { mode, cloudConsentGiven = true, bypassCache = false, onStep } = opts;
+  const { mode, cloudConsentGiven = false, bypassCache = false, onStep } = opts;
 
   onStep?.(0); // Reading page
 
-  const cacheKey = `analysis_${url}_${hashText(pageText.slice(0, 500))}`;
+  const cacheKey = `analysis_v2_${mode}_${cloudConsentGiven}_${url}_${hashText(pageText)}`;
   if (!bypassCache) {
     const cached = await getCached<AnalysisResult>(cacheKey);
-    if (cached) return cached;
+    if (cached && (mode !== 'prefer-on-device' || cached.meta.path === 'on-device')) {
+      await saveAnalysis(cached);
+      return cached;
+    }
   }
 
-  const tokenCount = estimateTokens(pageText);
+  const singlePassPrompt = policySinglePassPrompt(pageText);
   const enableChunking = remoteConfig.enableChunking;
   const onDeviceMaxTokens = remoteConfig.onDeviceMaxTokens;
 
@@ -176,74 +177,46 @@ export async function analyzePolicy(
 
   let finalFacts: PolicyFacts = emptyFacts();
   let primaryMeta: AiMeta = { path: 'on-device', reason: 'model-available', ms: 0 };
+  let cloudMeta: AiMeta | undefined;
   let wasTruncated = false;
+  let effectiveMode = mode;
 
-  const isLong = tokenCount > onDeviceMaxTokens && enableChunking;
+  const runPolicyTask = async (prompt: string, schema?: Parameters<typeof runTask>[2]['schema']) => {
+    const result = await runTask('policy-extract', prompt, {
+      mode: effectiveMode,
+      cloudConsentGiven,
+      schema,
+    });
+    if (result.meta.path === 'cloud') {
+      cloudMeta ??= result.meta;
+      effectiveMode = 'cloud-only';
+    }
+    return result;
+  };
 
-  if (isLong) {
-    const { chunks, truncated } = chunkText(pageText, onDeviceMaxTokens);
+  const needsOnDeviceChunks =
+    mode !== 'cloud-only' && enableChunking && estimateTokens(singlePassPrompt) > onDeviceMaxTokens;
+
+  if (needsOnDeviceChunks) {
+    const promptOverhead = estimateTokens(policyExtractPrompt(''));
+    const { chunks, truncated } = chunkText(pageText, Math.max(1, onDeviceMaxTokens - promptOverhead));
     wasTruncated = truncated;
     const chunkResults: Partial<PolicyFacts>[] = [];
-    let effectiveMode: InferenceMode = mode;
-    let fallbackToCloudTriggered = false;
 
     for (const chunk of chunks) {
-      try {
-        const res = await runTask('policy-extract', policyExtractPrompt(chunk), {
-          mode: effectiveMode,
-          cloudConsentGiven,
-          schema: policyExtractSchema,
-        });
-        primaryMeta = res.meta;
-        const parsed = await parseWithRepair<Partial<PolicyFacts>>(
-          res.text,
-          effectiveMode,
-          cloudConsentGiven
-        );
-        if (parsed) {
-          chunkResults.push(parsed);
-        }
-      } catch (err) {
-        // Section 9.5: if any chunk fails on-device after retry, fall back to cloud for the whole job
-        if (
-          effectiveMode !== 'on-device-only' &&
-          effectiveMode !== 'cloud-only' &&
-          cloudConsentGiven &&
-          !fallbackToCloudTriggered
-        ) {
-          fallbackToCloudTriggered = true;
-          effectiveMode = 'cloud-only';
-          const cloudRetry = await runTask('policy-extract', policyExtractPrompt(chunk), {
-            mode: 'cloud-only',
-            cloudConsentGiven,
-            schema: policyExtractSchema,
-          });
-          primaryMeta = { ...cloudRetry.meta, reason: 'input-too-long' };
-          const parsed = await parseWithRepair<Partial<PolicyFacts>>(
-            cloudRetry.text,
-            'cloud-only',
-            cloudConsentGiven
-          );
-          if (parsed) chunkResults.push(parsed);
-        } else {
-          throw err;
-        }
-      }
+      const res = await runPolicyTask(policyExtractPrompt(chunk), policyExtractSchema);
+      const parsed = await parseWithRepair<Partial<PolicyFacts>>(res.text, runPolicyTask);
+      if (parsed) chunkResults.push(parsed);
     }
 
     onStep?.(2); // Combining
 
     const merged = mergeFacts(chunkResults);
-    const mergeRes = await runTask('policy-extract', policyMergePrompt(chunkResults), {
-      mode: effectiveMode,
-      cloudConsentGiven,
-      schema: policyFullSchema,
-    });
+    const mergeRes = await runPolicyTask(policyMergePrompt(chunkResults), policyFullSchema);
 
     const parsedMerge = await parseWithRepair<PolicyFacts>(
       mergeRes.text,
-      effectiveMode,
-      cloudConsentGiven
+      runPolicyTask
     );
 
     if (parsedMerge) {
@@ -254,25 +227,14 @@ export async function analyzePolicy(
       throw new Error('Could not parse structured privacy facts from the model response.');
     }
 
-    primaryMeta = fallbackToCloudTriggered
-      ? { ...mergeRes.meta, path: 'cloud', reason: 'input-too-long' }
-      : mergeRes.meta;
+    primaryMeta = mergeRes.meta;
   } else {
-    // Single-pass analysis for short policies
-    const extractResult = await runTask(
-      'policy-extract',
-      policySinglePassPrompt(pageText),
-      {
-        mode,
-        cloudConsentGiven,
-        schema: policyFullSchema,
-      }
-    );
+    // The cloud can summarize the page in one request.
+    const extractResult = await runPolicyTask(singlePassPrompt, policyFullSchema);
 
     const parsed = await parseWithRepair<PolicyFacts>(
       extractResult.text,
-      mode,
-      cloudConsentGiven
+      runPolicyTask
     );
     if (!parsed) {
       throw new Error('Model returned an unreadable response. Please try again.');
@@ -298,12 +260,12 @@ export async function analyzePolicy(
     createdAt: Date.now(),
     facts: finalFacts,
     risk,
-    meta: primaryMeta,
+    meta: cloudMeta ?? primaryMeta,
     truncated: wasTruncated,
   };
 
   await setCached(cacheKey, result);
-  saveAnalysis(result).catch(() => {});
+  await saveAnalysis(result);
 
   return result;
 }
@@ -312,7 +274,7 @@ export async function generateRequestDraft(
   company: string,
   type: RequestType,
   mode: InferenceMode,
-  cloudConsentGiven = true
+  cloudConsentGiven = false
 ): Promise<RequestDraft> {
   // Send ONLY company and type to the model (C8)
   const prompt = requestDraftPrompt(company, type);
